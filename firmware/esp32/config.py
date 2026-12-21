@@ -1,0 +1,28 @@
+# 每只鼓槌复制同一套固件，只改下面几项。第一只建议 36，第二只建议 38。
+
+I2C_SCL_PIN = 22
+I2C_SDA_PIN = 21
+I2C_FREQ = 400_000
+MPU6050_ADDR = 0x68
+
+STICK_ID = 1
+DEVICE_NAME = "AIRBEAT-01"
+MIDI_CHANNEL = 10
+MIDI_NOTE = 36              # GM：36 底鼓、38 军鼓、42 闭镲、46 开镲、49 吊镲
+
+CALIBRATION_MS = 1000
+CALIBRATION_PERIOD_MS = 5
+LOOP_MS = 5
+ACC_LSB_PER_G = 16384.0
+GYRO_RAD_PER_LSB = 0.001064   # 课件第 5 页给出的 ±500 dps 换算系数
+
+# ImpactDetector 的门限与力度映射；上真机后按场地和手腕力度微调。
+HIT_G = 1.45
+HIT_JERK = 120.0
+REARM_G = 0.5
+ABSORB_MS = 80
+PEAK_WINDOW_MS = 8
+VELOCITY_MIN_G = 1.45
+VELOCITY_MAX_G = 4.8
+VELOCITY_MIN = 40
+VELOCITY_MAX = 127

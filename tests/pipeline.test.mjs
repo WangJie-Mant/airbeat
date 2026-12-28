@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { HitGate } from "../src/core/hit-gate.js";
 import { HitPipeline } from "../src/core/hit-pipeline.js";
 import { VoiceAllocator } from "../src/core/voice-allocator.js";
-import { DRUMS, DRUM_BY_ID, resolveDrum } from "../src/core/drums.js";
+import { DRUMS, DRUM_BY_ID, resolveDrum, resolveVelocityDrum, VELOCITY_KIT_MODE } from "../src/core/drums.js";
 
 class StubEngine {
   constructor() {
@@ -36,6 +36,41 @@ test("音色路由：auto 按 GM 音符，固定音色覆盖任意音符，未�
   assert.equal(resolveDrum("auto", 75).id, "snare");
   assert.equal(resolveDrum("crash", 36).id, "crash");
   assert.equal(DRUMS.length, 8);
+});
+
+test("单槌力度鼓组：同一个 MIDI 音符按力度路由到闭镲、军鼓、底鼓", () => {
+  assert.equal(resolveVelocityDrum(40).id, "closedHat");
+  assert.equal(resolveVelocityDrum(47).id, "closedHat");
+  assert.equal(resolveVelocityDrum(48).id, "snare");
+  assert.equal(resolveVelocityDrum(87).id, "snare");
+  assert.equal(resolveVelocityDrum(88).id, "kick");
+  assert.equal(resolveVelocityDrum(127).id, "kick");
+  // 默认自动模式仍严格按 GM 音符，避免悄悄改变原有路由语义。
+  assert.equal(resolveDrum("auto", 36, 40).id, "kick");
+  assert.equal(resolveDrum(VELOCITY_KIT_MODE, 36, 40).id, "closedHat");
+});
+
+test("单槌固定发送底鼓音符时，velocity 模式仍会按轻/中/重发出三种鼓声", () => {
+  const engine = new StubEngine();
+  const pipeline = new HitPipeline({ engine, gate: new HitGate(40) });
+  pipeline.registerDevice("stick", { number: 1, soundPref: VELOCITY_KIT_MODE });
+  const results = [40, 47, 48, 87, 88, 127].map((velocity, index) =>
+    pipeline.handle(noteOn(36, velocity), "stick", 1000 + index * 100));
+  assert.deepEqual(results.map((result) => result.hit.soundId), [
+    "closedHat", "closedHat", "snare", "snare", "kick", "kick",
+  ]);
+  assert.deepEqual(engine.calls.map((call) => call.velocity), [40, 47, 48, 87, 88, 127]);
+  assert.ok(results.every((result) => result.hit.note === 36 && result.hit.stickId === 1));
+});
+
+test("力度鼓组可热切换到固定音色，设置后所有力度都发该音色", () => {
+  const engine = new StubEngine();
+  const pipeline = new HitPipeline({ engine, gate: new HitGate(0) });
+  pipeline.registerDevice("stick", { number: 1, soundPref: VELOCITY_KIT_MODE });
+  assert.equal(pipeline.handle(noteOn(36, 40), "stick", 1).hit.soundId, "closedHat");
+  pipeline.updateDevice("stick", { soundPref: "crash" });
+  assert.equal(pipeline.handle(noteOn(36, 40), "stick", 2).hit.soundId, "crash");
+  assert.equal(pipeline.handle(noteOn(36, 127), "stick", 3).hit.soundId, "crash");
 });
 
 test("去抖是每只槌独立：同槌 39 ms 内重复被吸收，40 ms 通过；另一只槌 1 ms 后仍能响", () => {

@@ -36,7 +36,11 @@ def uuid128_le(uuid_text):
     raw = bytearray(16)
     for index in range(16):
         raw[index] = int(cleaned[index * 2:index * 2 + 2], 16)
-    return bytes(raw[::-1])
+    # MicroPython rejects extended slices such as raw[::-1].
+    reversed_raw = bytearray(16)
+    for index in range(16):
+        reversed_raw[index] = raw[15 - index]
+    return bytes(reversed_raw)
 
 
 def advertisement_payloads(service_uuid, local_name):

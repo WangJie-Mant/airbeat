@@ -36,13 +36,20 @@ export function computeB2(events, { stickId, beatMs = 1000, expected = 50, repea
   };
 }
 
-/** B3：窗口内没有任何敲击意图时，日志里的每一行 HIT 都是误触发。 */
-export function computeB3(events, { target = 3 } = {}) {
+/**
+ * B3：60 秒空窗日志里的每一行 HIT 都是误触发；统一协议还规定
+ * B2 中被判为 Δt<300 ms 的重复触发同时计入 B3 的误触发次数。
+ */
+export function computeB3(events, { target = 3, extraFalseTriggers = 0 } = {}) {
+  if (!Number.isInteger(extraFalseTriggers) || extraFalseTriggers < 0) {
+    throw new RangeError("extraFalseTriggers 必须为非负整数");
+  }
   const hits = events.length;
   const spanMs = hits ? events[hits - 1].timeMs - events[0].timeMs : 0;
+  const falseTriggers = hits + extraFalseTriggers;
   return {
-    metric: "B3", hits, falseTriggers: hits, spanMs,
-    target, pass: hits <= target,
+    metric: "B3", hits, windowHits: hits, extraFalseTriggers, falseTriggers, spanMs,
+    target, pass: falseTriggers <= target,
   };
 }
 
@@ -51,19 +58,29 @@ export function meanVelocity(events) {
   return events.reduce((sum, event) => sum + event.velocity, 0) / events.length;
 }
 
-/** B4：轻/中/重各一个文件，各取全文件 velocity 均值，要求严格递增。 */
-export function computeB4({ light = [], medium = [], heavy = [] } = {}) {
+/**
+ * B4：轻/中/重各一个文件、每档恰好 10 击，各取全文件 velocity 均值；
+ * 通过需要三档计数都正确且均值严格递增。
+ */
+export function computeB4({ light = [], medium = [], heavy = [] } = {}, { requiredPerLevel = 10 } = {}) {
+  if (!Number.isInteger(requiredPerLevel) || requiredPerLevel < 1) {
+    throw new RangeError("requiredPerLevel 必须为正整数");
+  }
   const lightMean = meanVelocity(light);
   const mediumMean = meanVelocity(medium);
   const heavyMean = meanVelocity(heavy);
   const counts = { light: light.length, medium: medium.length, heavy: heavy.length };
   const complete = light.length > 0 && medium.length > 0 && heavy.length > 0;
-  const ordered =
+  const countsOk = counts.light === requiredPerLevel
+    && counts.medium === requiredPerLevel
+    && counts.heavy === requiredPerLevel;
+  const meansIncreasing =
     complete && lightMean < mediumMean && mediumMean < heavyMean;
   return {
-    metric: "B4", counts,
+    metric: "B4", counts, requiredPerLevel, countsOk,
     means: { light: lightMean, medium: mediumMean, heavy: heavyMean },
-    pass: ordered,
+    meansIncreasing,
+    pass: countsOk && meansIncreasing,
   };
 }
 

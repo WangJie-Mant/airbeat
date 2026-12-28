@@ -3,255 +3,30 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#10110c">
-    <meta name="description" content="响槌 AIRBEAT：不依赖库乐队的自研多槌蓝牙空气鼓 APP。多槌直连、64 路复音混音、内置 8 种鼓声、固定 HIT 验收日志。">
-    <title>响槌 AIRBEAT · 掌上鼓乐</title>
+    <meta name="theme-color" content="#111312">
+    <title>AIRBEAT</title>
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="./assets/icon-192.png">
     <link rel="stylesheet" href="./src/styles.css">
   </head>
   <body>
-    <a class="skip-link" href="#stage">跳到演奏台</a>
-
-    <div id="app" class="app-shell">
-      <header class="topbar">
-        <a class="brand" href="./" aria-label="响槌 AIRBEAT 首页">
-          <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true">
-            <rect x="1" y="1" width="46" height="46" rx="13" fill="currentColor"></rect>
-            <circle cx="24" cy="28" r="11" fill="none" stroke="#10110c" stroke-width="3"></circle>
-            <circle cx="24" cy="28" r="3.5" fill="#10110c"></circle>
-            <path d="M11 10 35 23M37 10 13 23" fill="none" stroke="#10110c" stroke-width="3" stroke-linecap="round"></path>
-          </svg>
-          <span class="brand-copy">
-            <strong>响槌</strong>
-            <span>AIRBEAT</span>
-          </span>
-        </a>
-
-        <div class="top-actions">
-          <button id="audioChip" class="audio-chip" type="button" data-state="idle" title="点击启用或查看音频输出">
-            <span class="audio-dot" aria-hidden="true"></span>
-            <span id="audioChipText">音频待机</span>
-          </button>
-          <button id="acceptToggle" class="top-toggle" type="button" aria-pressed="false">
-            <span class="toggle-track" aria-hidden="true"><span class="toggle-knob"></span></span>
-            <span>验收模式</span>
-          </button>
-          <button id="fullscreenBtn" class="icon-btn" type="button" aria-label="全屏演出" title="全屏演出">
-            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-              <path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"></path>
+    <div id="app" class="app">
+      <main class="console">
+        <div class="control-row">
+          <button id="connectButton" class="connect-button connect-trigger" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m7 7 10 10-5 5V2l5 5L7 17"></path>
             </svg>
+            <span data-connect-label>连接蓝牙</span>
           </button>
-          <button id="settingsBtn" class="icon-btn" type="button" aria-label="打开设置" title="设置">
-            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-              <path d="M4 7h10M18 7h2M4 17h2M10 17h10"></path>
-              <circle cx="16" cy="7" r="2.2"></circle>
-              <circle cx="8" cy="17" r="2.2"></circle>
-            </svg>
-          </button>
+          <output id="statOnline" class="device-count" aria-label="当前设备数量" aria-live="polite" aria-atomic="true">0</output>
         </div>
-      </header>
-
-      <main>
-        <section class="hero" aria-labelledby="heroTitle">
-          <div class="hero-copy">
-            <p class="eyebrow"><span class="eyebrow-mark" aria-hidden="true"></span>DIRECTION C <span class="slash">/</span> 自研鼓 APP</p>
-            <h1 id="heroTitle"><span>把空气，</span><span>敲出声<span class="title-dot">。</span></span></h1>
-            <p class="lede">没有库乐队，也不依赖外部音源。多只蓝牙鼓槌直连同一间声场，从一次敲击到鼓声落下，中间只有一条短到看不见的路。</p>
-            <div class="hero-actions">
-              <button class="btn btn-primary connect-trigger" type="button">
-                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>
-                <span data-connect-label>接入蓝牙鼓槌</span>
-              </button>
-              <button class="btn btn-ghost demo-trigger" type="button">
-                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m9 7 9 5-9 5V7Z"></path><circle cx="12" cy="12" r="9.2" stroke-width="1.3"></circle></svg>
-                <span data-demo-label>模拟双槌演示</span>
-              </button>
-            </div>
-            <p class="protocol-note"><span class="pulse-dot" aria-hidden="true"></span>标准 BLE-MIDI <span>·</span> 电脑端 Chrome / Edge <span>·</span> 多槌可叠加</p>
-          </div>
-
-          <aside class="live-card" aria-label="现场状态总览">
-            <div class="live-head">
-              <div class="live-flag"><span class="live-dot" aria-hidden="true"></span>LIVE ROOM</div>
-              <p id="liveSub">等待第一声</p>
-            </div>
-            <div class="live-stats">
-              <div class="live-stat">
-                <span class="live-label">在线鼓槌</span>
-                <strong id="statOnline">00</strong>
-                <small>STATIC READY</small>
-              </div>
-              <div class="live-stat">
-                <span class="live-label">正在发声</span>
-                <strong id="statVoices">00</strong>
-                <small id="statVoiceMax">/ 64 VOICES</small>
-              </div>
-              <div class="live-stat">
-                <span class="live-label">音频缓冲</span>
-                <strong id="statLatency">--</strong>
-                <small>MS · EST.</small>
-              </div>
-            </div>
-            <div class="scope-box">
-              <canvas id="scope" aria-label="实时主输出波形"></canvas>
-              <div class="scope-meta"><span>MASTER OUTPUT</span><span id="scopeNote">等待音频唤醒</span></div>
-            </div>
-          </aside>
-        </section>
-
-        <div class="signal-strip" aria-label="系统能力">
-          <span><b>BLE</b> GATT MIDI</span>
-          <i></i>
-          <span><b>08</b> 内置鼓声</span>
-          <i></i>
-          <span><b>64</b> 独立复音</span>
-          <i></i>
-          <span><b>&lt;60</b> ms 目标延迟</span>
-          <i></i>
-          <span><b>HIT</b> 固定验收日志</span>
-        </div>
-
-        <section id="stage" class="workspace" aria-label="演奏台">
-          <section class="kit-panel" aria-labelledby="kitTitle">
-            <header class="panel-head">
-              <div class="panel-title">
-                <span class="section-no">01</span>
-                <div>
-                  <h2 id="kitTitle">声音军械库</h2>
-                  <p>八种鼓声全部在本机实时合成。点击或用数字键试听。</p>
-                </div>
-              </div>
-              <span class="head-chip">SOUND BANK · 08</span>
-            </header>
-            <div id="padGrid" class="pad-grid" aria-label="内置鼓声，点击试听"></div>
-            <footer class="kit-foot">
-              <span><i class="foot-mark"></i> velocity 1–127 直接写入日志</span>
-              <span>混音总线 <b>MASTER → LIMITER → OUT</b></span>
-            </footer>
-          </section>
-
-          <aside class="roster-panel" aria-labelledby="rosterTitle">
-            <header class="panel-head roster-head">
-              <div class="panel-title">
-                <span class="section-no">02</span>
-                <div>
-                  <h2 id="rosterTitle">鼓槌席位</h2>
-                  <p>每只鼓槌独立订阅、独立去抖、独立音色。</p>
-                </div>
-              </div>
-              <span id="rosterBadge" class="head-chip roster-badge">0 只在线</span>
-            </header>
-            <div id="deviceList" class="device-list" role="list" aria-label="鼓槌连接列表"></div>
-            <div class="roster-foot">
-              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"></path><circle cx="12" cy="12" r="3.2"></circle></svg>
-              <p>支持任意多只鼓槌持续入席。新鼓槌不会断开旧鼓槌；断线后会保留席位并尝试重连。</p>
-            </div>
-          </aside>
-        </section>
+        <ul id="padGrid" class="pad-row pad-grid" aria-label="乐器种类"></ul>
       </main>
-
-      <footer class="page-foot">
-        <span>响槌 AIRBEAT <span class="foot-slash">/</span> Direction C · 掌上鼓乐</span>
-        <span>Local-first <span class="foot-slash">/</span> Web Bluetooth + Web Audio <span class="foot-slash">/</span> 无云端、无库乐队</span>
-      </footer>
     </div>
 
-    <section id="acceptDock" class="accept-dock" aria-label="验收日志台" hidden>
-      <div class="dock-head">
-        <div class="dock-title">
-          <span class="record-dot" aria-hidden="true"></span>
-          <strong>验收日志台</strong>
-          <small id="acceptHint">开启后的成功发声才会写入</small>
-        </div>
-        <div class="dock-tools">
-          <label class="dock-select" for="acceptTag">
-            <span>测试标签</span>
-            <select id="acceptTag" aria-label="验收测试标签">
-              <option value="">原始记录</option>
-              <option value="b2">B2 检出率 · b2.log</option>
-              <option value="b3">B3 误触发 · b3.log</option>
-              <option value="b4-light">B4 轻力度 · b4-light.log</option>
-              <option value="b4-mid">B4 中力度 · b4-mid.log</option>
-              <option value="b4-heavy">B4 重力度 · b4-heavy.log</option>
-              <option value="b5">B5 滚奏 · b5.log</option>
-              <option value="b6">B6 双槌同步 · b6.log</option>
-            </select>
-          </label>
-          <span id="acceptSimNote" class="sim-warning" hidden title="模拟数据仅供软件联调，不能作为实机验收数据">含模拟敲击 · 仅联调</span>
-          <span id="acceptCount" class="log-count">0 行</span>
-          <button id="copyLogBtn" class="dock-btn" type="button">复制</button>
-          <button id="downloadLogBtn" class="dock-btn is-primary" type="button">下载 .log</button>
-          <button id="clearLogBtn" class="dock-btn" type="button">清空</button>
-          <button id="closeAcceptBtn" class="dock-close" type="button" aria-label="关闭验收模式">
-            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"></path></svg>
-          </button>
-        </div>
-      </div>
-      <div id="acceptScroll" class="accept-terminal" role="log" aria-label="验收 HIT 日志输出" tabindex="0">
-        <div id="acceptEmpty" class="terminal-empty">
-          <span class="terminal-prompt">$</span>
-          <div>
-            <strong>终端待命。</strong>
-            <p>开启验收模式后，每一声成功发声的敲击会按固定格式逐行写入。先选测试标签，再开始敲击。</p>
-            <p class="terminal-flow"><span>01 选择标签</span><span>02 开始测试</span><span>03 下载 .log</span><span>04 运行核验脚本</span></p>
-          </div>
-        </div>
-        <div id="acceptLines" aria-hidden="true"></div>
-      </div>
-      <div class="dock-foot">
-        <code>HIT,&lt;槌编号&gt;,&lt;毫秒时间戳&gt;,&lt;velocity 0–127&gt;,&lt;音色名&gt;</code>
-        <span>统一主机时钟 <code>performance.timeOrigin + performance.now()</code></span>
-        <span>B2–B6 自动核验：<code>npm run audit -- --dir &lt;日志目录&gt;</code></span>
-      </div>
-    </section>
-
-    <dialog id="settingsDialog" class="settings-dialog" aria-labelledby="settingsTitle">
-      <form id="settingsForm" novalidate>
-        <header class="dialog-head">
-          <div>
-            <p class="dialog-kicker">STUDIO SETTINGS</p>
-            <h2 id="settingsTitle">调校鼓房</h2>
-          </div>
-          <button id="settingsClose" class="dialog-close" type="button" aria-label="关闭设置">
-            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"></path></svg>
-          </button>
-        </header>
-
-        <section class="form-section">
-          <div class="form-heading"><span>01</span><h3>GATT 端点</h3></div>
-          <p class="form-help">默认适配标准 BLE-MIDI（PDF 中“5 字节指令”即该协议的载荷格式）。只有你的固件使用自定义 UUID 时才需要改动。</p>
-          <label class="field-label" for="cfgService">服务 Service UUID</label>
-          <input id="cfgService" class="text-input mono" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" required>
-          <label class="field-label" for="cfgChar">特征 Characteristic UUID</label>
-          <input id="cfgChar" class="text-input mono" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" required>
-          <button id="resetUuidsBtn" class="text-btn" type="button">恢复标准 BLE-MIDI UUID</button>
-        </section>
-
-        <section class="form-section">
-          <div class="form-heading"><span>02</span><h3>敲击与输出</h3></div>
-          <label class="field-label" for="cfgDebounce">同一只鼓槌的重复保护（ms）</label>
-          <input id="cfgDebounce" class="text-input" type="number" min="0" max="250" step="1" required>
-          <p class="form-help">每只槌独立计时。默认 40 ms：吸收同一击的重复上报，又远小于 4 次/秒滚奏的 250 ms 间隔。设为 0 可关闭。</p>
-          <label class="field-label" for="cfgVolume">主音量 <output id="cfgVolumeOutput" for="cfgVolume">80%</output></label>
-          <input id="cfgVolume" class="range-input" type="range" min="0" max="100" step="1" value="80">
-        </section>
-
-        <p id="settingsError" class="form-error" role="alert" hidden></p>
-
-        <footer class="dialog-foot">
-          <span>改动只保存在这台设备。</span>
-          <div>
-            <button id="settingsCancel" class="btn btn-quiet" type="button">取消</button>
-            <button class="btn btn-primary" type="submit">保存并应用</button>
-          </div>
-        </footer>
-      </form>
-    </dialog>
-
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-    <noscript><div class="noscript">需要启用 JavaScript 才能运行响槌 AIRBEAT 的蓝牙接收与 Web Audio 引擎。</div></noscript>
     <script type="module" src="./src/app.js"></script>
   </body>
 </html>

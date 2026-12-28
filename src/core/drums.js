@@ -50,6 +50,8 @@ export const DRUMS = Object.freeze([
 
 export const DRUM_BY_ID = Object.freeze(Object.fromEntries(DRUMS.map((drum) => [drum.id, drum])));
 export const DEFAULT_SOUND_ID = "snare";
+export const VELOCITY_KIT_MODE = "velocity";
+export const VELOCITY_KIT_LABEL = "力度鼓组（轻→闭镲 / 中→军鼓 / 重→底鼓）";
 
 /** General MIDI percussion note → 本应用内置鼓声。 */
 export const GM_DRUM_MAP = new Map([
@@ -64,12 +66,22 @@ export const GM_DRUM_MAP = new Map([
 ]);
 
 /**
- * soundPref 为 "auto" 时按音符识别；否则固定使用用户给该鼓槌指定的音色。
+ * soundPref 为 "velocity" 时按本站击力度分层，让只有一根槌也能打出多种鼓声；
+ * "auto" 按 GM 音符识别；其余值固定使用用户给该鼓槌指定的音色。
  * 未知音符保底发军鼓，保证“有敲击就有声音”，同时仍可在日志里看到真实音符。
  */
-export function resolveDrum(soundPref, note) {
+export function resolveDrum(soundPref, note, velocity = 0) {
+  if (soundPref === VELOCITY_KIT_MODE) return resolveVelocityDrum(velocity);
   if (soundPref && DRUM_BY_ID[soundPref]) return DRUM_BY_ID[soundPref];
   return DRUM_BY_ID[GM_DRUM_MAP.get(note) ?? DEFAULT_SOUND_ID];
+}
+
+/** 单槌力度鼓组：阈值与界面“轻/中/重”提示一致。 */
+export function resolveVelocityDrum(velocity) {
+  const value = Number(velocity);
+  if (Number.isFinite(value) && value >= 88) return DRUM_BY_ID.kick;
+  if (Number.isFinite(value) && value >= 48) return DRUM_BY_ID.snare;
+  return DRUM_BY_ID.closedHat;
 }
 
 /** 仅用于界面提示，不参与 B4 计算；B4 使用日志里的原始 velocity 均值。 */
@@ -81,5 +93,6 @@ export function velocityTier(velocity) {
 
 export function describeSoundPref(soundPref) {
   if (soundPref === "auto") return "自动音色 · 按 GM 音符";
+  if (soundPref === VELOCITY_KIT_MODE) return VELOCITY_KIT_LABEL;
   return DRUM_BY_ID[soundPref]?.name ?? "自动音色 · 按 GM 音符";
 }

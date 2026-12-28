@@ -1,6 +1,6 @@
 """Minimal MPU6050 driver for MicroPython ESP32 (I2C, polled).
 
-根据课件：原始加速度 ÷ 16384 得 g；陀螺仪原始值 × 0.001064 得 rad/s。
+加速度量程设为 ±4 g：原始加速度 ÷ 8192 得 g；陀螺仪原始值 × 0.001064 得 rad/s。
 六轴静止均值在开机后 1 秒内测得并保存，后续逐轴扣除（零漂/初始参考点）。
 """
 
@@ -29,13 +29,13 @@ class MPU6050:
         return self.i2c.readfrom_mem(self.address, _WHO_AM_I, 1)[0]
 
     def initialize(self):
-        """Wake, 1 kHz internal rate, DLPF ~184/188 Hz, ±2 g, ±500 °/s."""
+        """Wake, 1 kHz internal rate, DLPF ~184/188 Hz, ±4 g, ±500 °/s."""
         self._write(_PWR_MGMT_1, 0x00)
         utime.sleep_ms(50)
         self._write(_SMPLRT_DIV, 0x00)
         self._write(_CONFIG, 0x01)
         self._write(_GYRO_CONFIG, 0x08)   # FS_SEL=1 -> ±500 dps
-        self._write(_ACCEL_CONFIG, 0x00)  # AFS_SEL=0 -> ±2 g, 16384 LSB/g
+        self._write(_ACCEL_CONFIG, 0x08)  # AFS_SEL=1 -> ±4 g, 8192 LSB/g
         utime.sleep_ms(20)
         return self.who_am_i()
 

@@ -82,6 +82,20 @@ test("B3：60 秒空窗内每一行 HIT 都是误触发，≤3 通过，4 行失
   assert.equal(computeB3([]).pass, true);
 });
 
+test("B3：B2 的重复触发按统一协议并入总误触发；空窗 3 行加 1 次重复即 FAIL", () => {
+  const b3 = [hit(1, 1000), hit(2, 31_000), hit(1, 59_999)];
+  const result = computeB3(b3, { extraFalseTriggers: 1 });
+  assert.equal(result.windowHits, 3);
+  assert.equal(result.hits, 3);
+  assert.equal(result.extraFalseTriggers, 1);
+  assert.equal(result.falseTriggers, 4);
+  assert.equal(result.pass, false);
+  assert.equal(computeB3(b3, { extraFalseTriggers: 0 }).pass, true);
+  assert.equal(computeB3([hit(1, 0)], { extraFalseTriggers: 2 }).pass, true);
+  assert.throws(() => computeB3([], { extraFalseTriggers: -1 }), RangeError);
+  assert.throws(() => computeB3([], { extraFalseTriggers: 1.5 }), RangeError);
+});
+
 test("B4：轻/中/重三个文件各自取全文件 velocity 均值，必须严格递增", () => {
   const result = computeB4({
     light: beats(10, 1, 1000).map((event, index) => ({ ...event, velocity: 20 + index * 2 })),   // 29
@@ -92,14 +106,38 @@ test("B4：轻/中/重三个文件各自取全文件 velocity 均值，必须严
   assert.equal(result.means.light, 29);
   assert.equal(result.means.medium, 69);
   assert.equal(result.means.heavy, 109);
+  assert.equal(result.requiredPerLevel, 10);
+  assert.equal(result.countsOk, true);
+  assert.equal(result.meansIncreasing, true);
   assert.equal(result.pass, true);
 
   const equal = computeB4({
     light: [hit(1, 1, 50)], medium: [hit(1, 2, 50)], heavy: [hit(1, 3, 100)],
   });
   assert.equal(equal.pass, false);
+  assert.equal(equal.countsOk, false);
   assert.equal(meanVelocity([]), null);
   assert.equal(computeB4({ light: [], medium: [hit(1, 1, 60)], heavy: [hit(1, 2, 100)] }).pass, false);
+});
+
+test("B4：任务书要求每档 10 击；缺一击、多一击或非10击即使均值递增也不通过", () => {
+  const level = (count, velocity) => Array.from({ length: count }, (_, index) =>
+    hit(1, 1000 + index * 300, velocity));
+  for (const counts of [[9, 10, 10], [10, 9, 10], [10, 10, 9], [11, 10, 10], [10, 11, 10], [10, 10, 11]]) {
+    const result = computeB4({
+      light: level(counts[0], 30),
+      medium: level(counts[1], 70),
+      heavy: level(counts[2], 110),
+    });
+    assert.deepEqual(result.counts, { light: counts[0], medium: counts[1], heavy: counts[2] });
+    assert.equal(result.meansIncreasing, true);
+    assert.equal(result.countsOk, false, counts.join("/"));
+    assert.equal(result.pass, false, counts.join("/"));
+  }
+  const tenEach = computeB4({ light: level(10, 30), medium: level(10, 70), heavy: level(10, 110) });
+  assert.equal(tenEach.pass, true);
+  assert.equal(computeB4({ light: level(2, 30), medium: level(2, 70), heavy: level(2, 110) }, { requiredPerLevel: 2 }).pass, true);
+  assert.throws(() => computeB4({}, { requiredPerLevel: 0 }), RangeError);
 });
 
 test("B5：N=9、(末−首)=2000 ms 恰好 4.00 次/秒；单槌过滤且 N<2 无数据", () => {

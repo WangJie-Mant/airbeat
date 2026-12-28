@@ -2,9 +2,9 @@
 
 输入 a_norm 是“减去静止零漂后的三轴加速度向量模长”，单位 g。
 规则：
-  1. 同时超过幅值门限（默认 1.45 g）和上升急度门限（默认 120 g/s）才算候选；
-  2. 在 8 ms 的峰值窗口内保留最大值，窗口结束后用峰值映射 40–127 的 velocity；
-  3. 发声后吸收 80 ms，再等幅值回到 0.5 g 以下才重新待命；
+  1. 同时超过幅值门限（默认 0.22 g）和上升急度门限（默认 21.5 g/s）才算候选；
+  2. 在 10 ms 的峰值窗口内保留最大值，窗口结束后用峰值映射 40–127 的 velocity；
+  3. 发声后吸收 80 ms，再等幅值回到 0.10 g 以下才重新待命；
   4. 缓慢挥手/走动的急度低于门限，不会被误认为一记敲击。
 """
 
@@ -15,16 +15,30 @@ except ImportError:  # CPython 自测路径
         return a - b
 
 
+def note_for_velocity(zones, velocity, fallback_note):
+    """Return the GM note for the highest velocity zone reached.
+
+    ``zones`` is an ascending sequence of ``(min_velocity, midi_note)``.
+    With no matching zone, ``fallback_note`` preserves the old single-tone
+    behaviour for existing configurations.
+    """
+    note = fallback_note
+    for min_velocity, zone_note in zones:
+        if velocity >= min_velocity:
+            note = zone_note
+    return note
+
+
 class ImpactDetector:
     def __init__(
         self,
-        hit_g=1.45,
-        hit_jerk=120.0,
-        rearm_g=0.5,
+        hit_g=0.22,
+        hit_jerk=21.5,
+        rearm_g=0.10,
         absorb_ms=80,
-        peak_window_ms=8,
-        velocity_min_g=1.45,
-        velocity_max_g=4.8,
+        peak_window_ms=10,
+        velocity_min_g=0.30,
+        velocity_max_g=3.40,
         velocity_min=40,
         velocity_max=127,
     ):

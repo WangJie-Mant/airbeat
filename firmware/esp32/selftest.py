@@ -9,7 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from ble_packet import advertisement_payloads, note_on_packet, uuid128_le
-from hit_detector import ImpactDetector
+from hit_detector import ImpactDetector, note_for_velocity
 
 
 def feed(detector, start_ms, values, step_ms=5):
@@ -45,14 +45,14 @@ def main():
     assert feed(detector, 0, rest)[0] == []
     assert feed(detector, 6500, slow_wave)[0] == [], "slow wave must not trigger"
 
-    # Four deliberate impacts, one every 250 ms. Peak amplitudes vary light/mid/heavy.
+    # Four deliberate impacts, one every 250 ms. Under the new sensitivity and
+    # force calibration these cover closed hat, snare and kick via velocity.
     values = [0.02] * 700
-    # candidate onset must jump at least 1.45 g in 5 ms to pass the jerk gate.
     pulses = [
-        (100, (0.02, 2.0, 1.25, 0.5, 0.2, 0.08, 0.02)),      # light peak 2.0 g
-        (150, (0.02, 2.8, 4.1, 2.0, 0.8, 0.3, 0.08, 0.02)),  # heavy peak 4.1 g
-        (200, (0.02, 2.3, 3.2, 1.7, 0.5, 0.15, 0.03, 0.02)), # medium peak 3.2 g
-        (250, (0.02, 1.8, 2.6, 1.5, 0.6, 0.2, 0.05, 0.02)),  # light-ish peak 2.6 g
+        (100, (0.02, 0.38, 0.25, 0.12, 0.05, 0.02)),             # light peak 0.38 g -> closed hat
+        (150, (0.02, 2.4, 2.0, 1.0, 0.3, 0.08, 0.02)),            # heavy peak 2.4 g -> kick
+        (200, (0.02, 1.2, 0.8, 0.3, 0.1, 0.03, 0.02)),            # medium peak 1.2 g -> snare
+        (250, (0.02, 0.65, 0.4, 0.2, 0.08, 0.02)),                # light-mid peak 0.65 g -> snare
     ]
     for start_index, samples in pulses:
         pulse(values, start_index, samples)
@@ -64,6 +64,17 @@ def main():
             outputs.append((t * 5, v))
     assert len(outputs) == 4, outputs
     assert all(v >= 40 for _, v in outputs)
+    zones = ((0, 42), (48, 38), (88, 36))
+    notes = [note_for_velocity(zones, v, 36) for _, v in outputs]
+    assert notes == [42, 36, 38, 38], notes
+    assert len(set(notes)) == 3, notes
+    assert note_for_velocity(zones, 0, 36) == 42
+    assert note_for_velocity(zones, 47, 36) == 42
+    assert note_for_velocity(zones, 48, 36) == 38
+    assert note_for_velocity(zones, 87, 36) == 38
+    assert note_for_velocity(zones, 88, 36) == 36
+    assert note_for_velocity(zones, 127, 36) == 36
+    assert note_for_velocity((), 100, 36) == 36
     # 4 hits in 750 ms = spacing 250 ms, thresholds 4 hits/s.
     speed = (len(outputs) - 1) / ((outputs[-1][0] - outputs[0][0]) / 1000.0)
     assert speed >= 4.0, speed
@@ -78,9 +89,23 @@ def main():
         if v is not None:
             one_out.append(v)
     assert len(one_out) == 1, one_out
+
+    # A gentle free-hand stroke peaking at only 0.42 g (below the former
+    # 0.55 g trigger gate) now produces exactly one closed-hat hit.
+    soft = [0.02] * 100
+    pulse(soft, 20, (0.02, 0.42, 0.25, 0.10, 0.04, 0.02))
+    soft_det = ImpactDetector()
+    soft_out = []
+    for t, value in enumerate(soft):
+        v = soft_det.update(value, t * 5)
+        if v is not None:
+            soft_out.append(v)
+    assert len(soft_out) == 1, soft_out
+    assert 40 <= soft_out[0] < 48, soft_out
+    assert note_for_velocity(zones, soft_out[0], 36) == 42
     print("ble_packet: PASS")
-    print("hit_detector: PASS (four 250 ms impacts -> velocities %s; one isolated -> %s)" % (
-        [v for _, v in outputs], one_out[0]
+    print("hit_detector: PASS (four 250 ms impacts -> velocities %s, notes %s; gentle 0.42 g stroke -> %s)" % (
+        [v for _, v in outputs], notes, soft_out[0]
     ))
 
 

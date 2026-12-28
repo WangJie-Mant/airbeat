@@ -11,27 +11,12 @@ from machine import I2C, Pin
 
 import config
 from ble_midi import BleMidiServer
-from hit_detector import ImpactDetector
+from hit_detector import ImpactDetector, note_for_velocity
 from mpu6050 import MPU6050
 
 
-def main():
-    i2c = I2C(
-        0,
-        scl=Pin(config.I2C_SCL_PIN),
-        sda=Pin(config.I2C_SDA_PIN),
-        freq=config.I2C_FREQ,
-    )
-    mpu = MPU6050(i2c, config.MPU6050_ADDR)
-    identity = mpu.initialize()
-    print("MPU6050 WHO_AM_I=0x%02X" % identity)
-    print("保持静止 1 秒：测量六轴零漂平均值并作为初始参考点……")
-    ax_b, ay_b, az_b, gx_b, gy_b, gz_b = mpu.calibrate(
-        config.CALIBRATION_MS, config.CALIBRATION_PERIOD_MS
-    )
-    print("校准完成，开始检测。保持鼓槌静止时再上电校准效果最好。")
-
-    detector = ImpactDetector(
+def make_detector():
+    return ImpactDetector(
         hit_g=config.HIT_G,
         hit_jerk=config.HIT_JERK,
         rearm_g=config.REARM_G,
@@ -42,9 +27,60 @@ def main():
         velocity_min=config.VELOCITY_MIN,
         velocity_max=config.VELOCITY_MAX,
     )
+
+
+def prepare_sensor():
+    """Create/configure the sensor and recalibrate; retry after bus errors.
+
+    Tapping an unshielded stick can briefly interrupt I2C.  Returning instead
+    of letting OSError escape keeps BLE running and lets the board recover
+    automatically once the wiring/contact is stable again.
+    """
+    while True:
+        try:
+            i2c = I2C(
+                0,
+                scl=Pin(config.I2C_SCL_PIN),
+                sda=Pin(config.I2C_SDA_PIN),
+                freq=config.I2C_FREQ,
+            )
+            mpu = MPU6050(i2c, config.MPU6050_ADDR)
+            identity = mpu.initialize()
+            print("MPU6050 WHO_AM_I=0x%02X" % identity)
+            print("保持静止 1 秒：测量六轴零漂平均值并作为初始参考点……")
+            bias = mpu.calibrate(
+                config.CALIBRATION_MS, config.CALIBRATION_PERIOD_MS
+            )
+            print("校准完成，开始检测。保持鼓槌静止时再上电校准效果最好。")
+            return mpu, bias
+        except OSError as error:
+            print(
+                "MPU6050 I2C异常（%s）；500 ms后重试，请检查接线和供电。"
+                % error
+            )
+            time.sleep_ms(500)
+
+
+def read_raw_retry(mpu):
+    """Absorb up to two short bus glitches before asking main() to reinit."""
+    last_error = None
+    for _ in range(3):
+        try:
+            return mpu.read_raw()
+        except OSError as error:
+            last_error = error
+            time.sleep_ms(5)
+    raise last_error
+
+
+def main():
+    mpu, bias = prepare_sensor()
+    ax_b, ay_b, az_b, gx_b, gy_b, gz_b = bias
+    detector = make_detector()
+    zones = getattr(config, "VELOCITY_NOTE_ZONES", ())
     ble = BleMidiServer(config.DEVICE_NAME)
-    print("BLE-MIDI 广播中：%s / 通道 %d / 音符 %d" % (
-        config.DEVICE_NAME, config.MIDI_CHANNEL, config.MIDI_NOTE
+    print("BLE-MIDI 广播中：%s / 通道 %d / 力度音色 %s" % (
+        config.DEVICE_NAME, config.MIDI_CHANNEL, zones or config.MIDI_NOTE
     ))
     print("请用响槌 AIRBEAT（Chrome / Edge）选择此设备。")
 
@@ -52,7 +88,18 @@ def main():
     while True:
         now = time.ticks_ms()
         if time.ticks_diff(now, next_sample) >= 0:
-            ax, ay, az, _temp, gx, gy, gz = mpu.read_raw()
+            try:
+                ax, ay, az, _temp, gx, gy, gz = read_raw_retry(mpu)
+            except OSError as error:
+                print(
+                    "MPU6050 读取中断（%s）；正在重新初始化并校准，BLE 保持运行。"
+                    % error
+                )
+                mpu, bias = prepare_sensor()
+                ax_b, ay_b, az_b, gx_b, gy_b, gz_b = bias
+                detector = make_detector()
+                next_sample = time.ticks_ms()
+                continue
 
             # 逐轴减去静止零漂：初始位置的六轴读数被归一为 (0,0,0) 参考。
             ax_g = (ax - ax_b) / config.ACC_LSB_PER_G
@@ -67,8 +114,9 @@ def main():
             a_norm = math.sqrt(ax_g * ax_g + ay_g * ay_g + az_g * az_g)
             velocity = detector.update(a_norm, now)
             if velocity is not None and ble.connected:
-                if ble.send_note(config.MIDI_NOTE, velocity, config.MIDI_CHANNEL):
-                    print("hit velocity=%d" % velocity)
+                note = note_for_velocity(zones, velocity, config.MIDI_NOTE)
+                if ble.send_note(note, velocity, config.MIDI_CHANNEL):
+                    print("hit velocity=%d note=%d" % (velocity, note))
 
             next_sample += config.LOOP_MS
             if time.ticks_diff(next_sample, time.ticks_ms()) < 0:

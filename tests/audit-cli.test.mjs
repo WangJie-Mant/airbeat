@@ -156,3 +156,51 @@ test("CLI 参数错误与 --help 行为：坏参数退出码 2，帮助退出 0"
   assert.match(help.stdout, /B2–B6 自动核验/);
   assert.match(help.stdout, /--expected-b2/);
 });
+
+test("CLI B3 联合判定：b2.log 的重复触发并入 b3 空窗计数，合计超过3次即整体失败", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "airbeat-audit-"));
+  try {
+    await writeFixture(directory);
+    const b2Path = path.join(directory, "b2.log");
+    const b2 = Array.from({ length: 50 }, (_, index) => ({ stickId: 1, timeMs: 5000 + index * 1000, velocity: 90 }));
+    // 一个 80 ms 后的弹跳：在 B2 中算重复触发，按统一协议同时进入 B3。
+    b2.push({ stickId: 1, timeMs: 5080, velocity: 62 });
+    await writeFile(b2Path, lines(b2));
+    const result = runAudit(["--dir", directory, "--b5-stick", "1", "--json"]);
+    assert.equal(result.status, 1, result.stderr);
+    const report = JSON.parse(result.stdout);
+    assert.equal(report.results.b2.repeats, 1);
+    assert.equal(report.results.b3.windowHits, 3);
+    assert.equal(report.results.b3.extraFalseTriggers, 1);
+    assert.equal(report.results.b3.falseTriggers, 4);
+    assert.equal(report.results.b3.pass, false);
+    assert.equal(report.ok, false);
+    const human = runAudit(["--dir", directory, "--b5-stick", "1"]);
+    assert.match(human.stdout, /空窗 3 行 \+ B2 重复触发 1 次/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("CLI B4 严格计数：某档只有9行时即使均值递增也 FAIL，且 JSON 标出 countsOk=false", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "airbeat-audit-"));
+  try {
+    await writeFixture(directory);
+    await writeFile(path.join(directory, "b4-light.log"), lines(
+      Array.from({ length: 9 }, (_, index) => ({ stickId: 1, timeMs: 1000 + index * 300, velocity: 20 + index * 2 })),
+      "闭镲",
+    ));
+    const result = runAudit(["--dir", directory, "--b2-stick", "1", "--b5-stick", "1", "--json"]);
+    assert.equal(result.status, 1, result.stderr);
+    const report = JSON.parse(result.stdout);
+    assert.equal(report.results.b4.counts.light, 9);
+    assert.equal(report.results.b4.meansIncreasing, true);
+    assert.equal(report.results.b4.countsOk, false);
+    assert.equal(report.results.b4.pass, false);
+    assert.equal(report.ok, false);
+    const human = runAudit(["--dir", directory, "--b2-stick", "1", "--b5-stick", "1"]);
+    assert.match(human.stdout, /计数 轻 9\/10/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

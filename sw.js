@@ -1,4 +1,4 @@
-const CACHE = "airbeat-v1.0.0";
+const CACHE = "airbeat-v1.1.2";
 const SHELL = [
   "./",
   "./index.html",
@@ -9,11 +9,13 @@ const SHELL = [
   "./src/core/audio-engine.js",
   "./src/core/ble-midi.js",
   "./src/core/config.js",
+  "./src/core/device-prefs.js",
   "./src/core/drums.js",
   "./src/core/drum-synthesis.js",
   "./src/core/hit-gate.js",
   "./src/core/hit-log.js",
   "./src/core/hit-pipeline.js",
+  "./src/core/stick-colors.js",
   "./src/core/voice-allocator.js",
   "./assets/favicon.svg",
   "./assets/icon-192.png",

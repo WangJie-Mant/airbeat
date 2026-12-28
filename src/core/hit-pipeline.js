@@ -54,7 +54,7 @@ export class HitPipeline {
     if (!this.gate.allow(key, receivedAt)) {
       return { accepted: false, reason: "debounced", key };
     }
-    const drum = resolveDrum(device.soundPref, event.note);
+    const drum = resolveDrum(device.soundPref, event.note, event.velocity);
     let voice;
     try {
       voice = this.engine.play(drum.id, { velocity: event.velocity });

@@ -47,12 +47,16 @@ const HELP = `
 选项：
   --b2-stick <编号>       B2 被测槌；b2.log 只有一个槌时可省略
   --b5-stick <编号>       B5 被测槌；b5.log 只有一个槌时可省略
-  --expected-b2 <数量>    B2 分母，默认 50（统一测试协议）。可按基本要求表传 20
+  --expected-b2 <数量>    B2 目标拍数，默认 50（统一测试协议）。可按基本要求表传 20
   --beat-ms <毫秒>        B2 节拍，默认 1000 ms（60 BPM）
   --target-b6 <数量>      B6 预期配对总数，默认 10；通过阈值按其 80% 取整
   --threshold-b6 <毫秒>   B6 两槌时间差阈值，默认 50 ms
   --json                 输出机器可读 JSON
   -h, --help             显示本帮助
+
+判定补充：
+  B3 的总误触发 = b3.log 空窗 HIT 行数 + b2.log 中 Δt<300 ms 的重复触发数。
+  B4 要求轻/中/重三个文件各恰好 10 行 HIT，再比较 velocity 均值严格递增。
 
 退出码：0 全部有数据且通过；1 有指标未达标/日志含非法行；2 文件缺失或参数错误。
 `;
@@ -171,7 +175,8 @@ function buildReport(options, loaded) {
         });
   }
   if (!loaded.b3.missing) {
-    results.b3 = computeB3(loaded.b3.events);
+    const b2Repeats = results.b2 && !results.b2.error ? results.b2.repeats : 0;
+    results.b3 = computeB3(loaded.b3.events, { extraFalseTriggers: b2Repeats });
   }
   if (!loaded.b4Light.missing && !loaded.b4Mid.missing && !loaded.b4Heavy.missing) {
     results.b4 = computeB4({
@@ -246,12 +251,17 @@ function formatNonJson(report) {
   }
 
   if (r.b3 === null) lines.push("[缺失] B3 误触发：未提供 b3.log");
-  else lines.push(`[${mark(r.b3.pass)}] B3 误触发｜${r.b3.hits} 行 HIT｜跨度为 ${r.b3.spanMs} ms｜目标 ≤ ${r.b3.target} 行`);
+  else {
+    const breakdown = r.b3.extraFalseTriggers
+      ? `（空窗 ${r.b3.windowHits} 行 + B2 重复触发 ${r.b3.extraFalseTriggers} 次）`
+      : "（空窗）";
+    lines.push(`[${mark(r.b3.pass)}] B3 误触发｜${r.b3.falseTriggers} 行${breakdown}｜空窗跨度为 ${r.b3.spanMs} ms｜目标 ≤ ${r.b3.target} 行`);
+  }
 
   if (r.b4 === null) lines.push("[缺失] B4 力度分级：需同时提供 b4-light.log、b4-mid.log、b4-heavy.log");
   else {
     const fmt = (value) => (value === null ? "无数据" : value.toFixed(2));
-    lines.push(`[${mark(r.b4.pass)}] B4 力度分级｜轻 均值 ${fmt(r.b4.means.light)} (${r.b4.counts.light} 行) < 中 均值 ${fmt(r.b4.means.medium)} (${r.b4.counts.medium} 行) < 重 均值 ${fmt(r.b4.means.heavy)} (${r.b4.counts.heavy} 行)？`);
+    lines.push(`[${mark(r.b4.pass)}] B4 力度分级｜计数 轻 ${r.b4.counts.light}/${r.b4.requiredPerLevel}、中 ${r.b4.counts.medium}/${r.b4.requiredPerLevel}、重 ${r.b4.counts.heavy}/${r.b4.requiredPerLevel}｜均值 轻 ${fmt(r.b4.means.light)} < 中 ${fmt(r.b4.means.medium)} < 重 ${fmt(r.b4.means.heavy)}`);
   }
 
   if (r.b5 === null) lines.push("[缺失] B5 滚奏：未提供 b5.log");
